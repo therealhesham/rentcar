@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireSuperAdminForAction } from "@/lib/admin-access";
 import { prisma } from "@/lib/prisma";
 import { SITE_KEY_SOCIAL_LINKS } from "@/lib/site-settings";
-import { parseSocialLinksJson, type SocialLinkItem } from "@/lib/social-links";
+import { parseSocialLinksJson, whatsAppDigits, type SocialLinkItem } from "@/lib/social-links";
 
 export async function updateSocialLinks(
   _prev: { ok: boolean; error?: string } | null,
@@ -20,8 +20,9 @@ export async function updateSocialLinks(
     items = parseSocialLinksJson(rawJson).map((item) => {
       // واتساب: لو اتكتب رقم بس (966509161534 أو +966 50 916 1534) نحوّله لرابط wa.me
       // عشان يشتغل في الفوتر والزر العائم معاً.
-      if (item.platform === "whatsapp" && /^\+?[\d\s-]{8,20}$/.test(item.url.trim())) {
-        return { ...item, url: `https://wa.me/${item.url.replace(/\D/g, "")}` };
+      if (item.platform === "whatsapp") {
+        const digits = whatsAppDigits(item.url);
+        if (digits) return { ...item, url: `https://wa.me/${digits}` };
       }
       return item;
     });

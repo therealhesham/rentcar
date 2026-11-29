@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useSiteBranding } from "@/components/shared/SiteBrandingProvider";
 import { SOCIAL_ICONS } from "@/components/home/SiteFooter";
+import { whatsAppDigits } from "@/lib/social-links";
 
 const DEFAULT_TEXT: Record<"ar" | "en", string> = {
   ar: "السلام عليكم، أرغب بالاستفسار عن خدمة تأجير السيارات",
@@ -22,8 +23,9 @@ function buildWhatsAppHref(raw: string, locale: "ar" | "en"): string | null {
   if (!value) return null;
 
   let url: URL;
-  if (/^\+?[\d\s-]{8,20}$/.test(value)) {
-    url = new URL(`https://wa.me/${value.replace(/\D/g, "")}`);
+  const digits = whatsAppDigits(value);
+  if (digits) {
+    url = new URL(`https://wa.me/${digits}`);
   } else {
     try {
       url = new URL(value);

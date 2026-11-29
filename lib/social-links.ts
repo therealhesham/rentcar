@@ -106,3 +106,19 @@ export function parseSocialLinksJson(rawJson: string | null | undefined): Social
     return DEFAULT_SOCIAL_LINKS;
   }
 }
+
+/**
+ * يحوّل رقم واتساب مكتوب بأي شكل سعودي لصيغة دولية أرقام فقط (للاستخدام في wa.me):
+ *  920010356 · 0920010356 · 0509161534 · 509161534 · +966 50 916 1534 · 00966509161534
+ *  كلها ← 966…  والأرقام اللي بكود دولة تاني (زي +20…) بتفضل زي ما هي.
+ * بيرجع null لو المدخل مش رقم (يعني رابط أو نص).
+ */
+export function whatsAppDigits(raw: string): string | null {
+  const v = raw.trim();
+  if (!/^\+?[\d\s-]{8,20}$/.test(v)) return null;
+  let d = v.replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  else if (d.startsWith("0")) d = `966${d.slice(1)}`;
+  else if (d.length === 9) d = `966${d}`;
+  return d.length >= 11 ? d : null;
+}
