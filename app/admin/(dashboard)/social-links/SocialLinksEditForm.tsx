@@ -122,10 +122,11 @@ export function SocialLinksEditForm({
                         aria-hidden
                       />
                       <input
-                        type="url"
+                        // واتساب بيقبل رقم (966509161534) أو رابط wa.me — الباقي روابط عادية.
+                        type={item.platform === "whatsapp" ? "text" : "url"}
                         value={item.url}
                         onChange={(e) => handleUrlChange(item.platform, e.target.value)}
-                        placeholder={`https://...`}
+                        placeholder={item.platform === "whatsapp" ? "966509161534 أو https://wa.me/966509161534" : `https://...`}
                         dir="ltr"
                         className="w-full rounded-xl border border-outline-variant/30 bg-surface-container-lowest py-2 pe-3 ps-9 text-xs font-medium text-on-surface outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary"
                       />

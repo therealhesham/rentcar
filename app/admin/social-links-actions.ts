@@ -17,7 +17,14 @@ export async function updateSocialLinks(
   let items: SocialLinkItem[] = [];
 
   if (typeof rawJson === "string") {
-    items = parseSocialLinksJson(rawJson);
+    items = parseSocialLinksJson(rawJson).map((item) => {
+      // واتساب: لو اتكتب رقم بس (966509161534 أو +966 50 916 1534) نحوّله لرابط wa.me
+      // عشان يشتغل في الفوتر والزر العائم معاً.
+      if (item.platform === "whatsapp" && /^\+?[\d\s-]{8,20}$/.test(item.url.trim())) {
+        return { ...item, url: `https://wa.me/${item.url.replace(/\D/g, "")}` };
+      }
+      return item;
+    });
   }
 
   try {
