@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { createNotification } from "@/lib/notification-service";
 import { sendNewBookingNotificationEmails } from "@/lib/booking-notification-email";
+import { recordBookingGowebSource } from "@/lib/booking-crm-sync";
 import {
   DIRECT_BOOKING_MSG_NO_FLEET,
   DIRECT_BOOKING_MSG_UNAVAILABLE_PERIOD,
@@ -2099,6 +2100,9 @@ export async function createDirectBooking(
   } catch (err) {
     console.error("[createDirectBooking] Notification trigger error:", err);
   }
+
+  // مصدر الحملة لازم يتسجّل هنا (الكوكيز متاحة) قبل ما الحجز يتبعت للـ CRM — ممكن يتأكد لاحقاً من webhook.
+  await recordBookingGowebSource(bookingRequestId);
 
   await sendNewBookingNotificationEmails(bookingRequestId);
 

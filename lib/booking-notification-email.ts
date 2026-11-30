@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { syncBookingToGoweb } from "@/lib/booking-crm-sync";
 import { BOOKING_EVENTS } from "@/lib/booking-audit";
 import { sendPlainTransactionalEmail } from "@/lib/booking-invoice-email";
 import { bookingPaymentMethodLabelAr } from "@/lib/booking-payment-method-label";
@@ -263,6 +264,9 @@ export async function sendNewBookingNotificationEmails(
     });
     if (!row) return;
     if (!opts?.bypassAwaitingPaymentChoice && isAwaitingPaymentChoice(row)) return;
+
+    // نفس لحظة «الحجز استقر» — نبعته للـ CRM (GoWeb) مرة واحدة، قبل أي return بسبب المستلمين.
+    syncBookingToGoweb(row.id);
 
     const targetBranchId = row.branchId ?? row.returnBranchId;
     const targetCityId = row.pickupBranch?.cityId ?? row.returnBranch?.cityId ?? null;

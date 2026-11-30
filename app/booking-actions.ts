@@ -12,6 +12,7 @@ import { getStoredAdsClickIds } from "@/lib/ads-click-id";
 import { prisma } from "@/lib/prisma";
 import { createNotification } from "@/lib/notification-service";
 import { sendNewBookingNotificationEmails } from "@/lib/booking-notification-email";
+import { recordBookingGowebSource } from "@/lib/booking-crm-sync";
 
 type BookingActionState = { ok: boolean; error?: string };
 
@@ -85,6 +86,7 @@ export async function submitBookingRequest(
     console.error("[submitBookingRequest] Notification trigger error:", err);
   }
 
+  await recordBookingGowebSource(createdId);
   await sendNewBookingNotificationEmails(createdId);
 
   revalidatePath("/admin");
