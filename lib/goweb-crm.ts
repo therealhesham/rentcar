@@ -249,6 +249,121 @@ export async function sendGowebLead(input: GowebLeadInput): Promise<boolean> {
   }
 }
 
+export type GowebCheckoutOrderInput = {
+  name: string;
+  phone: string;
+  email?: string | null;
+  /**
+   * reservation = حجز (ومعاه amount/paidAmount بيطلع «حجز مدفوع» ويظهر في جدول الحجوزات) ·
+   * paid = طلب مدفوع بدون سجل حجز (يتطلب amount > 0).
+   */
+  status: "reservation" | "paid";
+  /** إجمالي المبلغ بالريال — مطلوب لما status = paid. */
+  amount?: number | null;
+  /** المدفوع فعلاً (افتراضي GoWeb = amount). */
+  paidAmount?: number | null;
+  /** ملاحظات (حد أقصى 2000 حرف). */
+  description?: string | null;
+  locale: "ar" | "en";
+  /** identifier مصدر الحملة — لو معروف في GoWeb بيتنسب له الطلب، وإلا المصدر الافتراضي. */
+  sourceIdentifier?: string | null;
+  /** تصنيف مختلف عن الافتراضي. */
+  categoryId?: string;
+};
+
+export type GowebCheckoutOrderResult =
+  | { ok: true; orderId: number | null }
+  | { ok: false; reason: "not_configured" | "invalid_input" | "rejected" | "network"; detail?: string };
+
+const GOWEB_DESCRIPTION_MAX = 2000;
+
+/**
+ * POST /checkout-order — ينشئ «حجز» أو «طلب مدفوع» في GoWeb (بدون توكن، الـ tenant من header ‏local-host).
+ * بيرجع نتيجة موصوفة بدل ما يرمي error، فالفشل ما يفشّلش الحجز عندنا.
+ */
+export async function sendGowebCheckoutOrder(
+  input: GowebCheckoutOrderInput,
+): Promise<GowebCheckoutOrderResult> {
+  const cfg = readConfig();
+  if (!cfg) return { ok: false, reason: "not_configured" };
+
+  const name = input.name.trim();
+  const phone = normalizeGowebPhone(input.phone);
+  if (!name || !phone) return { ok: false, reason: "invalid_input", detail: "name/phone" };
+  if (input.status === "paid" && !(typeof input.amount === "number" && input.amount > 0)) {
+    return { ok: false, reason: "invalid_input", detail: "amount must be > 0 when status=paid" };
+  }
+
+  const source = await resolveGowebSource(input.sourceIdentifier);
+  const sourceId = source?.id ?? cfg.sourceId;
+
+  const buildBody = (withEmail: boolean): FormData => {
+    const fd = new FormData();
+    fd.set("name", name);
+    fd.set("phone", phone);
+    fd.set("status", input.status);
+    if (input.amount != null && input.amount > 0) {
+      fd.set("amount", String(input.amount));
+      if (input.paidAmount != null && input.paidAmount >= 0) {
+        fd.set("paid_amount", String(input.paidAmount));
+      }
+    }
+    if (withEmail && input.email) fd.set("email", input.email);
+    const description = input.description?.trim();
+    if (description) fd.set("description", description.slice(0, GOWEB_DESCRIPTION_MAX));
+    fd.set("branch_id", cfg.branchId);
+    fd.set("source_id", sourceId);
+    fd.set("category_id", input.categoryId || cfg.categoryId);
+    return fd;
+  };
+
+  const post = (withEmail: boolean) =>
+    fetch(`${cfg.base}/checkout-order`, {
+      method: "POST",
+      headers: {
+        "Accept-Language": input.locale,
+        Accept: "application/json",
+        "local-host": cfg.tenant,
+      },
+      body: buildBody(withEmail),
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+
+  try {
+    let res = await post(true);
+    let body = "";
+
+    // نفس منطق sendGowebLead: لو الإيميل بس هو المرفوض نعيد المحاولة من غيره.
+    if (res.status === 422 && input.email) {
+      body = await res.text().catch(() => "");
+      try {
+        const errors = (JSON.parse(body) as { errors?: Record<string, unknown> }).errors ?? {};
+        if ("email" in errors) {
+          res = await post(false);
+          body = "";
+        }
+      } catch {
+        /* رد مش JSON — نكمل بالخطأ الأصلي */
+      }
+    }
+
+    if (!res.ok) {
+      body ||= await res.text().catch(() => "");
+      const masked = phone.length > 6 ? `${phone.slice(0, 3)}****${phone.slice(-3)}` : "***";
+      console.error(`[goweb] فشل checkout-order (${res.status}) — الجوال: ${masked}`, body.slice(0, 500));
+      return { ok: false, reason: "rejected", detail: `HTTP ${res.status}` };
+    }
+    const created = (await res.json().catch(() => null)) as { data?: { id?: number } } | null;
+    const orderId = created?.data?.id ?? null;
+    console.info(`[goweb] تم إنشاء ${input.status === "paid" ? "طلب مدفوع" : "حجز"} #${orderId ?? "?"}`);
+    return { ok: true, orderId };
+  } catch (e) {
+    console.error("[goweb] تعذّر الاتصال بـ GoWeb (checkout-order)", e);
+    return { ok: false, reason: "network" };
+  }
+}
+
 /** أنواع الضغطات المعتمدة (الـ API نفسه بيقبل أي نص، فبنحدّدها إحنا). */
 export const GOWEB_CLICK_TYPES = ["whatsapp", "call", "email", "form"] as const;
 export type GowebClickType = (typeof GOWEB_CLICK_TYPES)[number];

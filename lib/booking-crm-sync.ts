@@ -2,7 +2,8 @@ import "server-only";
 
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { sendGowebLead } from "@/lib/goweb-crm";
+import { BOOKING_EVENTS } from "@/lib/booking-audit";
+import { sendGowebCheckoutOrder, sendGowebLead } from "@/lib/goweb-crm";
 import { getStoredGowebSource } from "@/lib/goweb-source";
 
 /**
@@ -14,8 +15,8 @@ import { getStoredGowebSource } from "@/lib/goweb-source";
  *                   الإلكتروني بيتأكد غالباً من webhook مفيهوش كوكيز الزائر.
  *  - GOWEB_SYNCED : علامة منع التكرار (بتتشال لو الإرسال فشل عشان نعيد المحاولة).
  */
-const SOURCE_EVENT = "GOWEB_SOURCE";
-const SYNCED_EVENT = "GOWEB_SYNCED";
+const SOURCE_EVENT = BOOKING_EVENTS.GOWEB_SOURCE;
+const SYNCED_EVENT = BOOKING_EVENTS.GOWEB_SYNCED;
 
 /** يسجّل مصدر الحملة الحالي للزائر مع الحجز (لو فيه مصدر). لا يرمي أخطاء. */
 export async function recordBookingGowebSource(bookingId: number): Promise<void> {
@@ -127,15 +128,44 @@ async function runSync(bookingId: number): Promise<void> {
     `حالة الدفع: ${pay}`,
   ].join("\n");
 
-  const ok = await sendGowebLead({
-    name: row.fullName,
-    phone: row.phone,
-    email: row.contactEmail,
-    subject,
-    message,
-    locale: "ar",
-    sourceIdentifier,
-  });
+  // الدفع الكامل فقط → POST /checkout-order («حجز مدفوع» وعميل فعلي)؛ أي حاجة تانية → lead عادي عبر /order.
+  // (GoWeb بيعتبر أي طلب paid مكتمل الدفع ومتبقّيه صفر حتى لو paid_amount أقل من amount، وبيرفع العميل لـ «فعلي».)
+  const isPaid = row.paymentStatus.trim().toUpperCase() === "PAID";
+  const total = row.snapshotTotalAmountSar ?? row.paidAmountSar;
+  const paidAmount = row.paidAmountSar;
+  const fullyPaid =
+    isPaid && total != null && total > 0 && paidAmount != null && paidAmount >= total - 0.01;
+
+  let ok: boolean;
+  if (process.env.GOWEB_USE_CHECKOUT_ORDER === "1" && fullyPaid) {
+    const result = await sendGowebCheckoutOrder({
+      name: row.fullName,
+      phone: row.phone,
+      email: row.contactEmail,
+      // reservation + amount/paid_amount → «حجز مدفوع» (بيظهر في جدول الحجوزات)؛ status=paid بيعمل طلب بدون سجل حجز.
+      status: "reservation",
+      amount: total,
+      paidAmount,
+      description: `${subject}\n${message}`,
+      locale: "ar",
+      sourceIdentifier,
+    });
+    ok = result.ok;
+  } else {
+    const partialNote =
+      isPaid && !fullyPaid && paidAmount != null && total != null
+        ? `\nالمدفوع: ${Math.round(paidAmount * 100) / 100} من ${Math.round(total * 100) / 100} ر.س (دفع جزئي)`
+        : "";
+    ok = await sendGowebLead({
+      name: row.fullName,
+      phone: row.phone,
+      email: row.contactEmail,
+      subject,
+      message: message + partialNote,
+      locale: "ar",
+      sourceIdentifier,
+    });
+  }
 
   // فشل (GoWeb واقع، رقم غير سعودي...) → نشيل العلامة عشان محاولة لاحقة تقدر تعيد الإرسال.
   if (!ok) {

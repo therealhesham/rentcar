@@ -41,6 +41,10 @@ export const BOOKING_EVENTS = {
   CUSTOMER_BLACKLISTED: "CUSTOMER_BLACKLISTED",
   CUSTOMER_UNBLACKLISTED: "CUSTOMER_UNBLACKLISTED",
   DRIVER_ASSIGNED: "DRIVER_ASSIGNED",
+  /// الحجز اتبعت للـ CRM (GoWeb) — بيمنع التكرار؛ بيتشال لو الإرسال فشل. من `booking-crm-sync`.
+  GOWEB_SYNCED: "GOWEB_SYNCED",
+  /// مصدر الحملة (meta/tiktok/...) وقت إنشاء الحجز — الـ notes فيها الـ identifier.
+  GOWEB_SOURCE: "GOWEB_SOURCE",
 } as const;
 
 export type BookingEvent = (typeof BOOKING_EVENTS)[keyof typeof BOOKING_EVENTS];
@@ -72,6 +76,8 @@ export const BOOKING_EVENT_LABELS: Record<BookingEvent, string> = {
   CUSTOMER_BLACKLISTED: "إضافة العميل للقائمة السوداء",
   CUSTOMER_UNBLACKLISTED: "إزالة العميل من القائمة السوداء",
   DRIVER_ASSIGNED: "تعيين سواق التوصيل",
+  GOWEB_SYNCED: "إرسال الحجز إلى GoWeb (CRM)",
+  GOWEB_SOURCE: "مصدر الحملة",
 };
 
 
