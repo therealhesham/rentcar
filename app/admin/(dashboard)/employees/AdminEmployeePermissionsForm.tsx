@@ -3,23 +3,25 @@
 import { useActionState, useState } from "react";
 import { updateAdminEmployeePermissions } from "@/app/admin/admin-employee-actions";
 import { AdminPermissionsFieldset } from "@/app/admin/(dashboard)/employees/AdminPermissionsFieldset";
-import { CheckRoleSelect } from "@/app/admin/(dashboard)/employees/CheckRoleSelect";
+import { CheckFields } from "@/app/admin/(dashboard)/employees/CheckFields";
 
 export function AdminEmployeePermissionsForm({
   employeeId,
   currentPermissions,
   jobRoles,
   jobRoleId,
-  checkLinked,
+  checkBranchOptions,
   checkRole,
+  checkBranches,
 }: {
   employeeId: number;
   currentPermissions: string[];
   jobRoles: { id: number; name: string }[];
   jobRoleId: number | null;
-  /** النسخة مربوطة بنظام التشييك — بدونها لا يظهر الحقل. */
-  checkLinked: boolean;
+  /** أسماء فروع التشييك — null لو النسخة غير مربوطة بنظام التشييك، فلا تظهر حقوله. */
+  checkBranchOptions: string[] | null;
   checkRole: string | null;
+  checkBranches: string[];
 }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(updateAdminEmployeePermissions, null);
@@ -53,7 +55,9 @@ export function AdminEmployeePermissionsForm({
               ))}
             </select>
           </label>
-          {checkLinked ? <CheckRoleSelect defaultValue={checkRole} /> : null}
+          {checkBranchOptions ? (
+            <CheckFields branchOptions={checkBranchOptions} role={checkRole} branches={checkBranches} />
+          ) : null}
           <p className="mb-2 text-xs font-bold text-on-surface-variant">
             صلاحيات إضافية فوق صلاحيات الوظيفة
           </p>

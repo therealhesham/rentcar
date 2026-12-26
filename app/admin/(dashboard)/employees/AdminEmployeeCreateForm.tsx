@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import { createAdminEmployee } from "@/app/admin/admin-employee-actions";
 import { AdminPermissionsFieldset } from "@/app/admin/(dashboard)/employees/AdminPermissionsFieldset";
-import { CheckRoleSelect } from "@/app/admin/(dashboard)/employees/CheckRoleSelect";
+import { CheckFields } from "@/app/admin/(dashboard)/employees/CheckFields";
 
 type BranchOption = { id: number; name: string; slug: string };
 type CityOption = { id: number; name: string };
@@ -13,13 +13,13 @@ export function AdminEmployeeCreateForm({
   branches,
   cities,
   jobRoles,
-  checkLinked,
+  checkBranchOptions,
 }: {
   branches: BranchOption[];
   cities: CityOption[];
   jobRoles: JobRoleOption[];
-  /** النسخة مربوطة بنظام التشييك — بدونها لا يظهر الحقل. */
-  checkLinked: boolean;
+  /** أسماء فروع التشييك — null لو النسخة غير مربوطة بنظام التشييك، فلا تظهر حقوله. */
+  checkBranchOptions: string[] | null;
 }) {
   const [state, formAction, pending] = useActionState(createAdminEmployee, null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -157,7 +157,7 @@ export function AdminEmployeeCreateForm({
             الوظيفة تمنح مجموعة صلاحيات جاهزة — تُدار من صفحة «الوظائف والصلاحيات»
           </span>
         </label>
-        {checkLinked ? <CheckRoleSelect /> : null}
+        {checkBranchOptions ? <CheckFields branchOptions={checkBranchOptions} /> : null}
         <label className="mb-3 block text-sm font-bold text-on-surface">
           صلاحيات إضافية (فوق صلاحيات الوظيفة)
         </label>

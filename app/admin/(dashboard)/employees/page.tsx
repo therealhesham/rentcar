@@ -7,7 +7,7 @@ import { parsePermissionsJson } from "@/lib/admin-job-roles";
 import { requireAdminPage } from "@/lib/admin-page";
 import { ADMIN_PERMISSION_LABELS, type AdminPermission } from "@/lib/admin-permissions";
 import { CHECK_ROLE_LABELS } from "@/lib/check/api";
-import { getEmployeeCheckRoles, isCheckLinked } from "@/lib/check/employee-role";
+import { getCheckBranchNames, getEmployeeCheckProfiles } from "@/lib/check/employee-check";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +18,8 @@ export default async function AdminEmployeesPage() {
   // حساب، منح صلاحيات، تفعيل/إيقاف) مقصور على مدير النظام: أي موظف يقدر يعدّل هنا يقدر
   // يمنح نفسه أي صلاحية، فيتجاوز نظام الصلاحيات بالكامل. غير المدير يرى القائمة للاطّلاع فقط.
   const canManage = session.isSuperAdmin;
-  const checkLinked = isCheckLinked();
 
-  const [employees, branches, cities, jobRoles, checkRoles] = await Promise.all([
+  const [employees, branches, cities, jobRoles, checkProfiles, checkBranchOptions] = await Promise.all([
     prisma.adminEmployee.findMany({
       orderBy: [{ isSuperAdmin: "desc" }, { createdAt: "desc" }],
       include: {
@@ -44,10 +43,13 @@ export default async function AdminEmployeesPage() {
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
       select: { id: true, name: true },
     }),
-    getEmployeeCheckRoles(),
+    getEmployeeCheckProfiles(),
+    getCheckBranchNames(),
   ]);
 
-  const branchEmployees = employees.filter((e) => !e.isSuperAdmin);
+  const branchEmployees = employees
+    .filter((e) => !e.isSuperAdmin)
+    .map((e) => ({ ...e, check: checkProfiles.get(e.id) }));
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -70,7 +72,7 @@ export default async function AdminEmployeesPage() {
           branches={branches}
           cities={cities}
           jobRoles={jobRoles}
-          checkLinked={checkLinked}
+          checkBranchOptions={checkBranchOptions}
         />
       ) : (
         <p className="mb-8 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest px-5 py-4 text-sm font-bold text-on-surface-variant">
@@ -140,12 +142,18 @@ export default async function AdminEmployeesPage() {
                       </span>
                     ) : null}
                   </p>
-                  {checkRoles.has(e.id) ? (
+                  {e.check?.role ? (
                     <p className="mt-1 text-sm text-on-surface-variant">
                       دور التشييك:{" "}
                       <span className="font-bold text-on-surface">
-                        {CHECK_ROLE_LABELS[checkRoles.get(e.id)!] ?? checkRoles.get(e.id)}
+                        {CHECK_ROLE_LABELS[e.check.role] ?? e.check.role}
                       </span>
+                    </p>
+                  ) : null}
+                  {e.check && e.check.branches.length > 0 ? (
+                    <p className="mt-1 text-sm text-on-surface-variant">
+                      فروع التشييك:{" "}
+                      <span className="font-bold text-on-surface">{e.check.branches.join("، ")}</span>
                     </p>
                   ) : null}
                   {parsePermissionsJson(e.permissionsJson).length > 0 && (
@@ -164,8 +172,9 @@ export default async function AdminEmployeesPage() {
                         currentPermissions={parsePermissionsJson(e.permissionsJson)}
                         jobRoles={jobRoles}
                         jobRoleId={e.jobRoleId}
-                        checkLinked={checkLinked}
-                        checkRole={checkRoles.get(e.id) ?? null}
+                        checkBranchOptions={checkBranchOptions}
+                        checkRole={e.check?.role ?? null}
+                        checkBranches={e.check?.branches ?? []}
                       />
                       <AdminEmployeeNotifyToggleForm
                         employeeId={e.id}

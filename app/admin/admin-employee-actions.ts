@@ -5,7 +5,7 @@ import { requireSuperAdminForAction } from "@/lib/admin-access";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { isKnownAdminPermission } from "@/lib/admin-permissions";
-import { parseCheckRole, setEmployeeCheckRole } from "@/lib/check/employee-role";
+import { parseCheckFields, setEmployeeCheckFields } from "@/lib/check/employee-check";
 
 /** يقرأ حقل `jobRoleId` من الفورم ويتحقق من وجود الوظيفة — القيمة الفارغة تعني «بلا وظيفة». */
 async function resolveJobRoleId(
@@ -86,8 +86,8 @@ export async function createAdminEmployee(
   const jobRole = await resolveJobRoleId(formData);
   if (!jobRole.ok) return { ok: false, error: jobRole.error };
 
-  const checkRole = parseCheckRole(formData);
-  if (!checkRole.ok) return { ok: false, error: checkRole.error };
+  const checkFields = await parseCheckFields(formData);
+  if (!checkFields.ok) return { ok: false, error: checkFields.error };
 
   const exists = await prisma.adminEmployee.findUnique({ where: { email } });
   if (exists) {
@@ -113,7 +113,7 @@ export async function createAdminEmployee(
       },
       select: { id: true },
     });
-    await setEmployeeCheckRole(tx, created.id, checkRole.value);
+    await setEmployeeCheckFields(tx, created.id, checkFields.value);
   });
 
   revalidatePath("/admin/employees");
@@ -187,15 +187,15 @@ export async function updateAdminEmployeePermissions(
   const jobRole = await resolveJobRoleId(formData);
   if (!jobRole.ok) return { ok: false, error: jobRole.error };
 
-  const checkRole = parseCheckRole(formData);
-  if (!checkRole.ok) return { ok: false, error: checkRole.error };
+  const checkFields = await parseCheckFields(formData, id);
+  if (!checkFields.ok) return { ok: false, error: checkFields.error };
 
   await prisma.$transaction(async (tx) => {
     await tx.adminEmployee.update({
       where: { id },
       data: { permissionsJson: JSON.stringify(permissions), jobRoleId: jobRole.value },
     });
-    await setEmployeeCheckRole(tx, id, checkRole.value);
+    await setEmployeeCheckFields(tx, id, checkFields.value);
   });
 
   revalidatePath("/admin/employees");
