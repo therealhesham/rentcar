@@ -3,17 +3,23 @@
 import { useActionState, useState } from "react";
 import { updateAdminEmployeePermissions } from "@/app/admin/admin-employee-actions";
 import { AdminPermissionsFieldset } from "@/app/admin/(dashboard)/employees/AdminPermissionsFieldset";
+import { CheckRoleSelect } from "@/app/admin/(dashboard)/employees/CheckRoleSelect";
 
 export function AdminEmployeePermissionsForm({
   employeeId,
   currentPermissions,
   jobRoles,
   jobRoleId,
+  checkLinked,
+  checkRole,
 }: {
   employeeId: number;
   currentPermissions: string[];
   jobRoles: { id: number; name: string }[];
   jobRoleId: number | null;
+  /** النسخة مربوطة بنظام التشييك — بدونها لا يظهر الحقل. */
+  checkLinked: boolean;
+  checkRole: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(updateAdminEmployeePermissions, null);
@@ -47,6 +53,7 @@ export function AdminEmployeePermissionsForm({
               ))}
             </select>
           </label>
+          {checkLinked ? <CheckRoleSelect defaultValue={checkRole} /> : null}
           <p className="mb-2 text-xs font-bold text-on-surface-variant">
             صلاحيات إضافية فوق صلاحيات الوظيفة
           </p>

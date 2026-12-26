@@ -5,6 +5,7 @@ import { requireSuperAdminForAction } from "@/lib/admin-access";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { isKnownAdminPermission } from "@/lib/admin-permissions";
+import { parseCheckRole, setEmployeeCheckRole } from "@/lib/check/employee-role";
 
 /** يقرأ حقل `jobRoleId` من الفورم ويتحقق من وجود الوظيفة — القيمة الفارغة تعني «بلا وظيفة». */
 async function resolveJobRoleId(
@@ -85,26 +86,34 @@ export async function createAdminEmployee(
   const jobRole = await resolveJobRoleId(formData);
   if (!jobRole.ok) return { ok: false, error: jobRole.error };
 
+  const checkRole = parseCheckRole(formData);
+  if (!checkRole.ok) return { ok: false, error: checkRole.error };
+
   const exists = await prisma.adminEmployee.findUnique({ where: { email } });
   if (exists) {
     return { ok: false, error: "هذا البريد مستخدم لحساب إداري آخر." };
   }
 
-  await prisma.adminEmployee.create({
-    data: {
-      email,
-      passwordHash: await hashPassword(password),
-      name: name || null,
-      branchId: finalBranchId,
-      cityId: finalCityId,
-      jobRoleId: jobRole.value,
-      isSuperAdmin: false,
-      isActive: true,
-      permissionsJson: JSON.stringify(permissions),
-      notifyOnBookingEmail,
-      notifyGlobalTo,
-      notifyGlobalCc,
-    },
+  const passwordHash = await hashPassword(password);
+  await prisma.$transaction(async (tx) => {
+    const created = await tx.adminEmployee.create({
+      data: {
+        email,
+        passwordHash,
+        name: name || null,
+        branchId: finalBranchId,
+        cityId: finalCityId,
+        jobRoleId: jobRole.value,
+        isSuperAdmin: false,
+        isActive: true,
+        permissionsJson: JSON.stringify(permissions),
+        notifyOnBookingEmail,
+        notifyGlobalTo,
+        notifyGlobalCc,
+      },
+      select: { id: true },
+    });
+    await setEmployeeCheckRole(tx, created.id, checkRole.value);
   });
 
   revalidatePath("/admin/employees");
@@ -178,9 +187,15 @@ export async function updateAdminEmployeePermissions(
   const jobRole = await resolveJobRoleId(formData);
   if (!jobRole.ok) return { ok: false, error: jobRole.error };
 
-  await prisma.adminEmployee.update({
-    where: { id },
-    data: { permissionsJson: JSON.stringify(permissions), jobRoleId: jobRole.value },
+  const checkRole = parseCheckRole(formData);
+  if (!checkRole.ok) return { ok: false, error: checkRole.error };
+
+  await prisma.$transaction(async (tx) => {
+    await tx.adminEmployee.update({
+      where: { id },
+      data: { permissionsJson: JSON.stringify(permissions), jobRoleId: jobRole.value },
+    });
+    await setEmployeeCheckRole(tx, id, checkRole.value);
   });
 
   revalidatePath("/admin/employees");
