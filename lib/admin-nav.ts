@@ -206,6 +206,18 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     ],
   },
   {
+    // لوحة التشييك (/admincheck): صفحات مستقلة تكلّم خادم التشييك (Nest) — لا server actions.
+    // كل href هنا صلاحية قابلة للمنح من شاشة الوظائف، وبوجود "/admincheck" لوحدها (بلا صفحات تأجير)
+    // يُحوَّل الموظف إليها بعد الدخول — انظر lib/admin-landing.ts.
+    id: "check",
+    label: "التشييك",
+    items: [
+      { href: "/admincheck", label: "لوحة التشييك", icon: "clipboard-list" },
+      { href: "/admincheck/cash", label: "عهدة الفروع", icon: "badge-dollar" },
+      { href: "/admincheck/vehicles", label: "مركبات التشييك", icon: "car" },
+    ],
+  },
+  {
     id: "account",
     label: "حسابي",
     items: [

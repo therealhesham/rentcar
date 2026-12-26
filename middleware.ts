@@ -4,6 +4,7 @@ import { routing } from "./i18n/routing";
 import { isAlwaysAllowedAdminPage } from "@/lib/admin-nav";
 import { resolveAdminPagePermissionId } from "@/lib/admin-routes";
 import { parseAdminSessionTokenEdge } from "@/lib/admin-session-edge";
+import { resolveAdminLanding } from "@/lib/admin-landing";
 import {
   ADS_CLICK_ID_KEYS,
   ADS_CLICK_ID_MAX_AGE_SECONDS,
@@ -80,6 +81,13 @@ export async function middleware(request: NextRequest) {
       const login = new URL("/admin/login", request.url);
       login.searchParams.set("next", pathname);
       return NextResponse.redirect(login);
+    }
+
+    // وظيفة تشييك فقط: صفحة /admin الرئيسية لا تعنيها، فنحوّلها إلى لوحة التشييك (بعد الدخول وعند فتح /admin).
+    // التحويل لا يدخل في حلقة: /admincheck صفحة مسموحة لها بحكم القاعدة نفسها.
+    if (pathname === "/admin" || pathname === "/admin/") {
+      const landing = resolveAdminLanding(session);
+      if (landing) return NextResponse.redirect(new URL(landing, request.url));
     }
 
     // صفحات alwaysAllowed متاحة لأي موظف مسجّل دخول: لوحة التحكم الرئيسية (صفحة هبوط بعد

@@ -45,6 +45,17 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  /**
+   * لوحة التشييك (/admincheck) تكلّم خادم التشييك (Nest) عبر نفس النطاق: المتصفح يطلب `/api/check/...`
+   * فيُمرَّر إلى `${CHECK_API_INTERNAL_URL}/v1/...` مع كوكي admin_session (ويتحقق منه خادم التشييك
+   * بنفس ADMIN_SESSION_SECRET). المسار تحت /api فلا يمرّ على middleware.
+   * تنبيه: next يقيّم rewrites وقت البناء، فاضبط CHECK_API_INTERNAL_URL قبل `next build` (وعند `next dev`).
+   */
+  async rewrites() {
+    const target = process.env.CHECK_API_INTERNAL_URL?.trim().replace(/\/+$/, "");
+    if (!target) return [];
+    return [{ source: "/api/check/:path*", destination: `${target}/v1/:path*` }];
+  },
   /** يسمح بموارد التطوير عبر أنفاق cloudflared (اختبار webhook جيديا محلياً) — لا أثر له في الإنتاج. */
   allowedDevOrigins: ["*.trycloudflare.com"],
   images: {
