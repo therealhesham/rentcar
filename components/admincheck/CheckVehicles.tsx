@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { VehicleDetail, VehicleHit } from "@/lib/check/api";
+import { VehicleDamages } from "./VehicleDamages";
 import { CheckCard, CheckError, dateTime } from "./ui";
 import { useCheckQuery } from "./useCheckQuery";
 
@@ -108,6 +109,8 @@ export function CheckVehicles() {
           <p className="text-sm text-on-surface-variant">جارٍ التحميل…</p>
         )
       ) : null}
+
+      {plate && detail.data ? <VehicleDamages key={plate} plate={plate} /> : null}
     </div>
   );
 }

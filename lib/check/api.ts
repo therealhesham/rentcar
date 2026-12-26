@@ -139,6 +139,20 @@ export type VehicleDetail = VehicleHit & {
   };
 };
 
+export type VehicleDamage = {
+  id: number;
+  partCode: string;
+  kind: string;
+  /** موضع العلامة على الكروكي، من 0 إلى 1 من عرضه وارتفاعه */
+  posX: number;
+  posY: number;
+  description: string | null;
+  origin: string;
+  recordedAt: string;
+  recordedByName: string;
+  photos: string[];
+};
+
 export const CHECK_ROLE_LABELS: Record<string, string> = {
   employee: "موظف",
   accountant: "محاسب",
