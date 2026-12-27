@@ -174,7 +174,39 @@ export async function markBookingBalancePaidFromTabbyPayment(
 }
 
 /**
+ * يحصّل دفعة `AUTHORIZED` ويُرجعها بعد التأكد أنها صارت `CLOSED` لدى تابي.
+ * يرمي خطأً إن لم يتأكد التحصيل، فلا يُسجَّل حجز مدفوعاً ومبلغه لم يُحصَّل.
+ */
+async function captureAuthorizedTabbyPayment(
+  bookingId: number,
+  payment: TabbyPayment,
+  source: "webhook" | "reconcile",
+): Promise<TabbyPayment> {
+  try {
+    const res = await captureTabbyPayment({
+      paymentId: payment.id,
+      amountSar: payment.amount,
+      referenceId: `capture-${bookingId}`,
+    });
+    if (res.status === "CLOSED") return { ...payment, status: "CLOSED" };
+  } catch (e) {
+    console.error(`[tabby-${source}] capture failed:`, e);
+  }
+
+  // فشل الطلب لا يعني فشل التحصيل: قد ينقطع الرد بعد التنفيذ، أو يسبقنا إشعار
+  // متزامن. لذلك تُسأل تابي عن الحالة الفعلية قبل الحكم.
+  const fresh = await fetchTabbyPayment(payment.id);
+  if (fresh.status !== "CLOSED") {
+    throw new Error(
+      `Tabby capture not confirmed: booking ${bookingId}, payment ${payment.id}, status ${fresh.status}`,
+    );
+  }
+  return fresh;
+}
+
+/**
  * يطبّق طلب تابي مؤكَّداً على الحجز حسب حالته.
+ * يرمي خطأً إن تعذّر التحصيل — الحجز يبقى كما هو حتى تنجح محاولة لاحقة.
  */
 export async function applyAuthorizedTabbyPaymentToBooking(
   bookingId: number,
@@ -182,18 +214,10 @@ export async function applyAuthorizedTabbyPaymentToBooking(
   source: "webhook" | "reconcile",
 ): Promise<{ updated: boolean }> {
   // إذا كان المبلغ AUTHORIZED، نقوم بعمل capture له أولاً
-  if (payment.status === "AUTHORIZED") {
-    try {
-      await captureTabbyPayment({
-        paymentId: payment.id,
-        amountSar: payment.amount,
-        referenceId: `capture-${bookingId}`,
-      });
-      payment.status = "CLOSED";
-    } catch (e) {
-      console.error(`[tabby-${source}] capture failed:`, e);
-    }
-  }
+  const captured =
+    payment.status === "AUTHORIZED"
+      ? await captureAuthorizedTabbyPayment(bookingId, payment, source)
+      : payment;
 
   const row = await prisma.bookingRequest.findUnique({
     where: { id: bookingId },
@@ -201,9 +225,9 @@ export async function applyAuthorizedTabbyPaymentToBooking(
   });
   if (!row) return { updated: false };
   if (row.paymentStatus.trim().toUpperCase() === "PAID") {
-    return markBookingBalancePaidFromTabbyPayment(bookingId, payment, source);
+    return markBookingBalancePaidFromTabbyPayment(bookingId, captured, source);
   }
-  return markBookingPaidFromTabbyPayment(bookingId, payment, source);
+  return markBookingPaidFromTabbyPayment(bookingId, captured, source);
 }
 
 /**

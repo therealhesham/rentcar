@@ -406,7 +406,8 @@ export async function captureTabbyPayment(args: {
     },
   );
 
-  return { status: data.status || "CLOSED" };
+  // بلا قيمة افتراضية: رد بلا حالة ليس تأكيداً للتحصيل، والمستدعي يتحقق بنفسه.
+  return { status: (data.status ?? "").trim().toUpperCase() };
 }
 
 /**

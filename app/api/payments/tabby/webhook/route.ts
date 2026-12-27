@@ -58,7 +58,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ received: true, ignored: "payment has refunds" });
   }
 
-  await applyAuthorizedTabbyPaymentToBooking(bookingId, payment, "webhook");
+  try {
+    await applyAuthorizedTabbyPaymentToBooking(bookingId, payment, "webhook");
+  } catch (e) {
+    console.error(`[tabby-webhook] applying payment ${paymentId} failed:`, e);
+    // تابي تعيد إرسال الإشعار عند أي رد غير 200، فتُعاد محاولة التحصيل والتسجيل.
+    return NextResponse.json({ error: "payment not applied" }, { status: 500 });
+  }
 
   return NextResponse.json({ received: true });
 }
