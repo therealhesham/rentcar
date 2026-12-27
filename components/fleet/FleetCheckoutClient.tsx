@@ -74,6 +74,7 @@ import { BookingStepper } from "@/components/fleet/BookingStepper";
 import { trackEvent } from "@/lib/track-event";
 import {
   formatYmdAsDdMmYy,
+  maskDdMmYyInput,
   parseDdMmYyToYmd,
   WEEKLY_TAB_DAYS,
 } from "@/lib/booking-search-shared";
@@ -112,6 +113,7 @@ function fetchDeliveryQuote(
   return () => ctrl.abort();
 }
 
+const CHECKOUT_FORM_ID = "checkout-form";
 const GOLD = "#dbb878";
 const GOLD_DARK = "#c9a356";
 const TEAL = "#003749";
@@ -226,6 +228,7 @@ export function FleetCheckoutClient({
   const [ctxStore, setCtxStore] = useState<StoredFleetSearchContext | null>(null);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [pending, setPending] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [availability, setAvailability] = useState<
     | null
@@ -960,7 +963,7 @@ export function FleetCheckoutClient({
   }
 
   /** يمنع إرسال النموذج بالضغط على Enter من حقول الإدخال النصية بالخطأ (السلوك الافتراضي للمتصفح). */
-  function handleCheckoutFormKeyDown(ev: React.KeyboardEvent<HTMLFormElement>) {
+  function handleCheckoutFormKeyDown(ev: React.KeyboardEvent<HTMLElement>) {
     if (ev.key !== "Enter") return;
     const t = ev.target as HTMLElement;
     if (t.tagName !== "INPUT") return;
@@ -1265,6 +1268,7 @@ export function FleetCheckoutClient({
     availability && !availability.loading && !availability.available,
   );
 
+  const checkoutFormKey = `${car.modelId}-${editPrefill?.bookingRequestId ?? "new"}`;
   const contactNameDefault = editPrefill?.fullName ?? "";
   const contactPhoneDefault = editPrefill?.phoneLocal ?? "";
   const contactEmailDefault =
@@ -1503,11 +1507,163 @@ export function FleetCheckoutClient({
 
               </div>
 
-              {/* KYC — هوية / جواز + رخصة */}
+              {/* بيانات التواصل أولاً: أسهل ما في النموذج، قبل الهوية وصورة الرخصة.
+                  الحقول خارج <form> في الشجرة ومربوطة به عبر الخاصية `form`، فيبقى
+                  FormData والتحقق الأصلي في المتصفح كما هما. */}
               <section className="space-y-4">
                 <div className="flex items-center gap-3">
                   <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-[#dbb878] to-[#c9a356] text-sm font-extrabold text-white shadow-sm">
                     1
+                  </span>
+                  <h2 className="text-xl font-extrabold text-[#003749]">{t("contactData")}</h2>
+                </div>
+                <div
+                  key={`contact-${checkoutFormKey}`}
+                  onKeyDown={handleCheckoutFormKeyDown}
+                  className="rounded-3xl border border-[#ebe4d3] bg-white p-6 shadow-sm sm:p-8"
+                >
+                  {sessionCustomer && !editPrefill ? (
+                    <div className="rounded-2xl border border-[#ebe4d3] bg-[#fdfbf6] p-5">
+                      <div className="flex items-center gap-4">
+                        <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#dbb878]/20 text-[#dbb878]">
+                          <CheckCircle2 className="size-6" />
+                        </div>
+                        <div>
+                          <p className="text-[15px] font-extrabold text-[#003749]">{sessionCustomer.name}</p>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-semibold text-[#8a7752]">
+                            <span dir="ltr">+966 {sessionCustomer.phoneLocal}</span>
+                            <span className="hidden opacity-40 sm:inline">•</span>
+                            <span dir="ltr">{sessionCustomer.email}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <input type="hidden" form={CHECKOUT_FORM_ID} name="name" value={sessionCustomer.name} />
+                      <input type="hidden" form={CHECKOUT_FORM_ID} name="phone" value={sessionCustomer.phoneLocal} />
+                      <input type="hidden" form={CHECKOUT_FORM_ID} name="age" value="25-35" />
+                      <input type="hidden" form={CHECKOUT_FORM_ID} name="email" value={sessionCustomer.email} />
+                    </div>
+                  ) : (
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      {/* Name Field */}
+                      <div className="group relative">
+                        <input
+                          form={CHECKOUT_FORM_ID}
+                          type="text"
+                          name="name"
+                          id="name"
+                          required
+                          minLength={3}
+                          autoComplete="name"
+                          readOnly={identityFieldsReadOnly}
+                          defaultValue={contactNameDefault}
+                          className={`peer w-full rounded-xl border border-[#ebe4d3] px-4 pb-3 pt-6 text-[14px] font-semibold text-[#003749] outline-none transition-all ${identityFieldsReadOnly
+                            ? "cursor-default bg-[#f4f2ec] focus:border-[#ebe4d3] focus:ring-0"
+                            : "bg-transparent focus:border-[#dbb878] focus:ring-1 focus:ring-[#dbb878]"
+                            }`}
+                          placeholder=" "
+                        />
+                        <label
+                          htmlFor="name"
+                          className="absolute start-4 top-4 text-[13px] font-bold text-[#aaa08e] transition-all peer-focus:top-1 peer-focus:text-[10px] peer-focus:text-[#dbb878] peer-[:not(:placeholder-shown)]:top-1 peer-[:not(:placeholder-shown)]:text-[10px]"
+                        >
+                          {t("fullName")}
+                        </label>
+                      </div>
+
+                      {/* Phone Field */}
+                      <div className="group relative">
+                        <div
+                          className={`flex w-full overflow-hidden rounded-xl border border-[#ebe4d3] transition-all ${identityFieldsReadOnly
+                            ? "bg-[#f4f2ec]"
+                            : "focus-within:border-[#dbb878] focus-within:ring-1 focus-within:ring-[#dbb878]"
+                            }`}
+                        >
+                          <span className="flex items-center bg-[#fdfbf6] px-3 border-e border-[#ebe4d3] text-[13px] font-bold text-[#003749]" dir="ltr">
+                            +966
+                          </span>
+                          <div className="relative flex-1">
+                            <input
+                              form={CHECKOUT_FORM_ID}
+                              type="tel"
+                              name="phone"
+                              id="phone"
+                              required
+                              pattern="5[0-9]{8}"
+                              maxLength={9}
+                              inputMode="numeric"
+                              autoComplete="tel-national"
+                              readOnly={identityFieldsReadOnly}
+                              defaultValue={contactPhoneDefault}
+                              className={`peer w-full px-4 pb-2 pt-6 text-[14px] font-semibold text-[#003749] outline-none ${identityFieldsReadOnly
+                                ? "cursor-default bg-transparent focus:ring-0"
+                                : "bg-transparent"
+                                }`}
+                              placeholder=" "
+                              dir="ltr"
+                            />
+                            <label
+                              htmlFor="phone"
+                              className="absolute end-4 top-4 text-[13px] font-bold text-[#aaa08e] transition-all peer-focus:top-1 peer-focus:text-[10px] peer-focus:text-[#dbb878] peer-[:not(:placeholder-shown)]:top-1 peer-[:not(:placeholder-shown)]:text-[10px]"
+                            >
+                              {t("phoneNumber")}
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Age Field */}
+                      <div className="group relative sm:col-span-2">
+                        <select
+                          form={CHECKOUT_FORM_ID}
+                          name="age"
+                          id="age"
+                          required
+                          defaultValue={contactAgeDefault}
+                          className="peer w-full appearance-none rounded-xl border border-[#ebe4d3] bg-transparent px-4 pb-3 pt-6 text-[14px] font-semibold text-[#003749] outline-none transition-all focus:border-[#dbb878] focus:ring-1 focus:ring-[#dbb878]"
+                        >
+                          <option value="25-35">{t("age2535")}</option>
+                          <option value="35-50">{t("age3550")}</option>
+                          <option value="50+">{t("age50plus")}</option>
+                        </select>
+                        <label
+                          htmlFor="age"
+                          className="absolute start-4 top-1 text-[10px] font-bold text-[#aaa08e] transition-all peer-focus:text-[#dbb878]"
+                        >
+                          {t("ageGroup")}
+                        </label>
+                        <ChevronDown className="pointer-events-none absolute end-4 top-1/2 size-4 -translate-y-1/2 text-[#aaa08e]" />
+                      </div>
+
+                      <div className="group relative sm:col-span-2">
+                        <input
+                          form={CHECKOUT_FORM_ID}
+                          type="email"
+                          name="email"
+                          id="checkout-email"
+                          required
+                          autoComplete="email"
+                          defaultValue={contactEmailDefault}
+                          className="peer w-full rounded-xl border border-[#ebe4d3] bg-transparent px-4 pb-3 pt-6 text-[14px] font-semibold text-[#003749] outline-none transition-all focus:border-[#dbb878] focus:ring-1 focus:ring-[#dbb878]"
+                          placeholder=" "
+                          dir="ltr"
+                        />
+                        <label
+                          htmlFor="checkout-email"
+                          className="absolute start-4 top-4 text-[13px] font-bold text-[#aaa08e] transition-all peer-focus:top-1 peer-focus:text-[10px] peer-focus:text-[#dbb878] peer-[:not(:placeholder-shown)]:top-1 peer-[:not(:placeholder-shown)]:text-[10px]"
+                        >
+                          {t("emailForInvoice")}
+                        </label>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* KYC — هوية / جواز + رخصة */}
+              <section className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-[#dbb878] to-[#c9a356] text-sm font-extrabold text-white shadow-sm">
+                    2
                   </span>
                   <h2 className="text-xl font-extrabold text-[#003749]">{t("idAndLicense")}</h2>
                 </div>
@@ -1686,7 +1842,9 @@ export function FleetCheckoutClient({
                       <DdMmYyDateWithPicker
                         id="checkout-license-expiry"
                         value={licenseExpiryDdmmyy}
-                        onChange={(e) => setLicenseExpiryDdmmyy(e.target.value)}
+                        onChange={(e) =>
+                          setLicenseExpiryDdmmyy(maskDdMmYyInput(e.target.value, licenseExpiryDdmmyy))
+                        }
                         onBlur={() => {
                           const ymd = parseDdMmYyToYmd(licenseExpiryDdmmyy);
                           if (ymd) setLicenseExpiryDdmmyy(formatYmdAsDdMmYy(ymd));
@@ -1840,7 +1998,7 @@ export function FleetCheckoutClient({
               <section className="space-y-4">
                 <div className="flex items-center gap-3">
                   <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-[#dbb878] to-[#c9a356] text-sm font-extrabold text-white shadow-sm">
-                    2
+                    3
                   </span>
                   <h2 className="text-xl font-extrabold text-[#003749]">{t("addonsAndInsurance")}</h2>
                   <span className="rounded-full border border-[#ebe4d3] bg-[#fdfbf6] px-2.5 py-0.5 text-[11px] font-bold text-[#aaa08e]">{t("optional")}</span>
@@ -1968,153 +2126,16 @@ export function FleetCheckoutClient({
                 </div>
               </section> */}
 
-              {/* Customer Details Form */}
-              <section className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-[#dbb878] to-[#c9a356] text-sm font-extrabold text-white shadow-sm">
-                    3
-                  </span>
-                  <h2 className="text-xl font-extrabold text-[#003749]">{t("contactData")}</h2>
-                </div>
-
+              {/* الموافقة والتأكيد — حقول التواصل أعلاه مرتبطة بهذا النموذج عبر `form` */}
+              <section>
                 <form
-                  key={`checkout-${car.modelId}-${editPrefill?.bookingRequestId ?? "new"}`}
+                  id={CHECKOUT_FORM_ID}
+                  key={`checkout-${checkoutFormKey}`}
                   ref={formRef}
                   onSubmit={handleSubmit}
                   onKeyDown={handleCheckoutFormKeyDown}
                   className="rounded-3xl border border-[#ebe4d3] bg-white p-6 shadow-sm sm:p-8"
                 >
-                  {sessionCustomer && !editPrefill ? (
-                    <div className="mb-8 rounded-2xl border border-[#ebe4d3] bg-[#fdfbf6] p-5">
-                      <div className="flex items-center gap-4">
-                        <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#dbb878]/20 text-[#dbb878]">
-                          <CheckCircle2 className="size-6" />
-                        </div>
-                        <div>
-                          <p className="text-[15px] font-extrabold text-[#003749]">{sessionCustomer.name}</p>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-semibold text-[#8a7752]">
-                            <span dir="ltr">+966 {sessionCustomer.phoneLocal}</span>
-                            <span className="hidden opacity-40 sm:inline">•</span>
-                            <span dir="ltr">{sessionCustomer.email}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <input type="hidden" name="name" value={sessionCustomer.name} />
-                      <input type="hidden" name="phone" value={sessionCustomer.phoneLocal} />
-                      <input type="hidden" name="age" value="25-35" />
-                      <input type="hidden" name="email" value={sessionCustomer.email} />
-                    </div>
-                  ) : (
-                    <div className="mb-8 grid gap-5 sm:grid-cols-2">
-                      {/* Name Field */}
-                      <div className="group relative">
-                        <input
-                          type="text"
-                          name="name"
-                          id="name"
-                          required
-                          minLength={3}
-                          autoComplete="name"
-                          readOnly={identityFieldsReadOnly}
-                          defaultValue={contactNameDefault}
-                          className={`peer w-full rounded-xl border border-[#ebe4d3] px-4 pb-3 pt-6 text-[14px] font-semibold text-[#003749] outline-none transition-all ${identityFieldsReadOnly
-                            ? "cursor-default bg-[#f4f2ec] focus:border-[#ebe4d3] focus:ring-0"
-                            : "bg-transparent focus:border-[#dbb878] focus:ring-1 focus:ring-[#dbb878]"
-                            }`}
-                          placeholder=" "
-                        />
-                        <label
-                          htmlFor="name"
-                          className="absolute start-4 top-4 text-[13px] font-bold text-[#aaa08e] transition-all peer-focus:top-1 peer-focus:text-[10px] peer-focus:text-[#dbb878] peer-[:not(:placeholder-shown)]:top-1 peer-[:not(:placeholder-shown)]:text-[10px]"
-                        >
-                          {t("fullName")}
-                        </label>
-                      </div>
-
-                      {/* Phone Field */}
-                      <div className="group relative">
-                        <div
-                          className={`flex w-full overflow-hidden rounded-xl border border-[#ebe4d3] transition-all ${identityFieldsReadOnly
-                            ? "bg-[#f4f2ec]"
-                            : "focus-within:border-[#dbb878] focus-within:ring-1 focus-within:ring-[#dbb878]"
-                            }`}
-                        >
-                          <span className="flex items-center bg-[#fdfbf6] px-3 border-e border-[#ebe4d3] text-[13px] font-bold text-[#003749]" dir="ltr">
-                            +966
-                          </span>
-                          <div className="relative flex-1">
-                            <input
-                              type="tel"
-                              name="phone"
-                              id="phone"
-                              required
-                              pattern="5[0-9]{8}"
-                              maxLength={9}
-                              inputMode="numeric"
-                              autoComplete="tel-national"
-                              readOnly={identityFieldsReadOnly}
-                              defaultValue={contactPhoneDefault}
-                              className={`peer w-full px-4 pb-2 pt-6 text-[14px] font-semibold text-[#003749] outline-none ${identityFieldsReadOnly
-                                ? "cursor-default bg-transparent focus:ring-0"
-                                : "bg-transparent"
-                                }`}
-                              placeholder=" "
-                              dir="ltr"
-                            />
-                            <label
-                              htmlFor="phone"
-                              className="absolute end-4 top-4 text-[13px] font-bold text-[#aaa08e] transition-all peer-focus:top-1 peer-focus:text-[10px] peer-focus:text-[#dbb878] peer-[:not(:placeholder-shown)]:top-1 peer-[:not(:placeholder-shown)]:text-[10px]"
-                            >
-                              {t("phoneNumber")}
-                            </label>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Age Field */}
-                      <div className="group relative sm:col-span-2">
-                        <select
-                          name="age"
-                          id="age"
-                          required
-                          defaultValue={contactAgeDefault}
-                          className="peer w-full appearance-none rounded-xl border border-[#ebe4d3] bg-transparent px-4 pb-3 pt-6 text-[14px] font-semibold text-[#003749] outline-none transition-all focus:border-[#dbb878] focus:ring-1 focus:ring-[#dbb878]"
-                        >
-                          <option value="25-35">{t("age2535")}</option>
-                          <option value="35-50">{t("age3550")}</option>
-                          <option value="50+">{t("age50plus")}</option>
-                        </select>
-                        <label
-                          htmlFor="age"
-                          className="absolute start-4 top-1 text-[10px] font-bold text-[#aaa08e] transition-all peer-focus:text-[#dbb878]"
-                        >
-                          {t("ageGroup")}
-                        </label>
-                        <ChevronDown className="pointer-events-none absolute end-4 top-1/2 size-4 -translate-y-1/2 text-[#aaa08e]" />
-                      </div>
-
-                      <div className="group relative sm:col-span-2">
-                        <input
-                          type="email"
-                          name="email"
-                          id="checkout-email"
-                          required
-                          autoComplete="email"
-                          defaultValue={contactEmailDefault}
-                          className="peer w-full rounded-xl border border-[#ebe4d3] bg-transparent px-4 pb-3 pt-6 text-[14px] font-semibold text-[#003749] outline-none transition-all focus:border-[#dbb878] focus:ring-1 focus:ring-[#dbb878]"
-                          placeholder=" "
-                          dir="ltr"
-                        />
-                        <label
-                          htmlFor="checkout-email"
-                          className="absolute start-4 top-4 text-[13px] font-bold text-[#aaa08e] transition-all peer-focus:top-1 peer-focus:text-[10px] peer-focus:text-[#dbb878] peer-[:not(:placeholder-shown)]:top-1 peer-[:not(:placeholder-shown)]:text-[10px]"
-                        >
-                          {t("emailForInvoice")}
-                        </label>
-                      </div>
-                    </div>
-                  )}
-
                   {/* Terms Checkbox */}
                   <div className="mb-8 flex items-center gap-3">
                     <div className="relative flex items-center justify-center">
@@ -2371,7 +2392,26 @@ export function FleetCheckoutClient({
                     ) : null}
                   </div>
 
-                  <div className="mt-6 space-y-5">
+                  <button
+                    type="button"
+                    onClick={() => setSummaryOpen((v) => !v)}
+                    aria-expanded={summaryOpen}
+                    aria-controls="order-summary-details"
+                    className="mt-4 flex w-full items-center justify-between rounded-xl border border-[#ebe4d3] px-4 py-3 text-[13px] font-extrabold text-[#003749] lg:hidden"
+                  >
+                    {t("pricingDetails")}
+                    <ChevronDown
+                      className={`size-4 shrink-0 text-[#8a7752] transition-transform ${summaryOpen ? "rotate-180" : ""}`}
+                      aria-hidden
+                    />
+                  </button>
+
+                  {/* مطوية على الجوال حتى يقترب أول حقل من أعلى الصفحة؛ الإجمالي يبقى
+                      ظاهراً في الشريط السفلي. على lg تظهر دائماً. */}
+                  <div
+                    id="order-summary-details"
+                    className={`mt-6 space-y-5 ${summaryOpen ? "" : "hidden lg:block"}`}
+                  >
                     {/* Dates block */}
                     <div className="relative ps-5">
                       <div className="absolute bottom-1.5 start-1.5 top-1.5 w-0.5 rounded-full bg-gradient-to-b from-[#dbb878] to-[#003749]/20" />
@@ -2613,19 +2653,19 @@ export function FleetCheckoutClient({
                         </div>
                       </div>
                     </div>
-
-                    {tabbyPromo ? (
-                      <div className="mt-3">
-                        <TabbyPromoSnippet
-                          publicKey={tabbyPromo.publicKey}
-                          merchantCode={tabbyPromo.merchantCode}
-                          priceSar={totals.totalInclTax}
-                          lang={locale === "en" ? "en" : "ar"}
-                          source="cart"
-                        />
-                      </div>
-                    ) : null}
                   </div>
+
+                  {tabbyPromo ? (
+                    <div className="mt-3">
+                      <TabbyPromoSnippet
+                        publicKey={tabbyPromo.publicKey}
+                        merchantCode={tabbyPromo.merchantCode}
+                        priceSar={totals.totalInclTax}
+                        lang={locale === "en" ? "en" : "ar"}
+                        source="cart"
+                      />
+                    </div>
+                  ) : null}
                 </div>
               </div>
             </aside>
@@ -2657,6 +2697,7 @@ export function FleetCheckoutClient({
           </div>
           <a
             href="#order-summary"
+            onClick={() => setSummaryOpen(true)}
             className="shrink-0 rounded-xl border border-[#dbb878]/50 px-3.5 py-2 text-[12px] font-extrabold text-[#dbb878] transition-colors hover:bg-[#dbb878]/10"
           >
             {t("pricingDetails")}

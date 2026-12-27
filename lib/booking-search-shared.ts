@@ -119,6 +119,31 @@ export function parseDdMmYyToYmd(text: string): string | null {
   return `${year}-${pad2(month)}-${pad2(day)}`;
 }
 
+/**
+ * يضيف الشرطات تلقائياً أثناء كتابة تاريخ DD-MM-YY: كيبورد الأرقام على الآيفون بلا
+ * شرطة، فكان من يكتب `010130` يُرفض عند التأكيد. يقبل الأرقام العربية و`/` و`.`،
+ * ولا يعيد إضافة الشرطة أثناء الحذف حتى لا يعلق المؤشر عندها.
+ */
+export function maskDdMmYyInput(raw: string, previous = ""): string {
+  const v = raw
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[/.\s]/g, "-")
+    .replace(/[^\d-]/g, "")
+    .replace(/-{2,}/g, "-")
+    .replace(/^-/, "");
+  if (v.length < previous.length && previous.startsWith(v)) return v;
+
+  const digitsOnly = /^(\d{2})(\d{0,2})(\d{0,4})\d*$/.exec(v);
+  if (digitsOnly) {
+    const [, day, month, year] = digitsOnly;
+    return month.length === 2 ? `${day}-${month}-${year}` : `${day}-${month}`;
+  }
+  const dayThenMonth = /^(\d{1,2})-(\d{2})(\d{0,4})\d*$/.exec(v);
+  if (dayThenMonth) return `${dayThenMonth[1]}-${dayThenMonth[2]}-${dayThenMonth[3]}`;
+  return v.replace(/^(\d{1,2}-\d{1,2}-\d{4}).*$/, "$1");
+}
+
 /** خطوة منتقي الوقت بالدقائق — تُستخدم في TimePickerPopover وفي ضبط وقت التسليم. */
 export const TIME_SLOT_STEP_MINUTES = 30;
 
