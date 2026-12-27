@@ -1571,17 +1571,19 @@ export function FleetCheckoutClient({
                       </div>
 
                       {/* Phone Field */}
+                      {/* رقم الجوال يُقرأ من اليسار لليمين في اللغتين، فلا ينعكس مكان رمز الدولة */}
                       <div className="group relative">
                         <div
+                          dir="ltr"
                           className={`flex w-full overflow-hidden rounded-xl border border-[#ebe4d3] transition-all ${identityFieldsReadOnly
                             ? "bg-[#f4f2ec]"
                             : "focus-within:border-[#dbb878] focus-within:ring-1 focus-within:ring-[#dbb878]"
                             }`}
                         >
-                          <span className="flex items-center bg-[#fdfbf6] px-3 border-e border-[#ebe4d3] text-[13px] font-bold text-[#003749]" dir="ltr">
+                          <span className="flex items-center bg-[#fdfbf6] px-3 border-e border-[#ebe4d3] text-[13px] font-bold text-[#003749]">
                             +966
                           </span>
-                          <div className="relative flex-1">
+                          <div className="relative flex-1" dir={locale === "ar" ? "rtl" : "ltr"}>
                             <input
                               form={CHECKOUT_FORM_ID}
                               type="tel"
@@ -1603,7 +1605,7 @@ export function FleetCheckoutClient({
                             />
                             <label
                               htmlFor="phone"
-                              className="absolute end-4 top-4 text-[13px] font-bold text-[#aaa08e] transition-all peer-focus:top-1 peer-focus:text-[10px] peer-focus:text-[#dbb878] peer-[:not(:placeholder-shown)]:top-1 peer-[:not(:placeholder-shown)]:text-[10px]"
+                              className="absolute start-4 top-4 text-[13px] font-bold text-[#aaa08e] transition-all peer-focus:top-1 peer-focus:text-[10px] peer-focus:text-[#dbb878] peer-[:not(:placeholder-shown)]:top-1 peer-[:not(:placeholder-shown)]:text-[10px]"
                             >
                               {t("phoneNumber")}
                             </label>

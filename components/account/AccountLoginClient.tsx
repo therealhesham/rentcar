@@ -284,8 +284,12 @@ export function AccountLoginClient({ returnTo = "/account" }: Props) {
                       <span className="mb-1.5 block text-[13px] font-extrabold text-[#003749]">
                         {t("phone")}
                       </span>
-                      <div className="flex overflow-hidden rounded-xl border border-[#ebe4d3] transition-shadow focus-within:border-[#dbb878] focus-within:ring-2 focus-within:ring-[#dbb878]/40">
-                      <input
+                      {/* رمز الدولة يسار الرقم دائماً: الرقم يُقرأ من اليسار لليمين في اللغتين */}
+                      <div dir="ltr" className="flex overflow-hidden rounded-xl border border-[#ebe4d3] transition-shadow focus-within:border-[#dbb878] focus-within:ring-2 focus-within:ring-[#dbb878]/40">
+                        <span className="flex items-center border-e border-[#ebe4d3] bg-[#fdfbf6] px-3 text-[13px] font-extrabold tabular-nums text-[#003749]">
+                          +966
+                        </span>
+                        <input
                           type="tel"
                           inputMode="numeric"
                           autoComplete="tel-national"
@@ -299,13 +303,6 @@ export function AccountLoginClient({ returnTo = "/account" }: Props) {
                           className="min-w-0 flex-1 bg-white px-4 py-3.5 text-[15px] font-semibold tabular-nums text-[#003749] outline-none"
                           dir="ltr"
                         />
-                        <span
-                          className="flex items-center border-e border-[#ebe4d3] bg-[#fdfbf6] px-3 text-[13px] font-extrabold tabular-nums text-[#003749]"
-                          dir="ltr"
-                        >
-                          +966
-                        </span>
-                  
                       </div>
                       <span className="mt-1.5 block text-[11px] font-semibold text-[#8a7752]">
                         {t("phoneHint")}

@@ -51,8 +51,8 @@ export function CustomizedCouponFields({ defaults, lockIdentity }: Props) {
 
       <label className="text-sm font-medium">
         رقم جوال العميل المخصَّص له الكود
-        <div className="mt-2 flex overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest">
-          <span className="flex items-center bg-surface-container px-3 text-sm font-bold text-on-surface-variant" dir="ltr">
+        <div className="mt-2 flex overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest" dir="ltr">
+          <span className="flex items-center bg-surface-container px-3 text-sm font-bold text-on-surface-variant">
             +966
           </span>
           <input
