@@ -19,6 +19,12 @@ export function bookingIdFromTabbyReference(ref: string | null): number | null {
   return Number.isInteger(id) && id >= 1 ? id : null;
 }
 
+/** وقت إنشاء الجلسة بالمللي ثانية، من نفس المرجع booking-{id}-{ts}. */
+function sessionStartedAtFromTabbyReference(ref: string | null): number | null {
+  const m = /^booking-\d+-(\d+)$/.exec(ref ?? "");
+  return m ? Number(m[1]) : null;
+}
+
 /** الطلب مدفوع أو مصرح به لدى تابي بعملة صحيحة. */
 export function isTabbyPaymentAuthorized(payment: TabbyPayment): boolean {
   const status = payment.status.trim().toUpperCase();
@@ -114,6 +120,7 @@ export async function markBookingBalancePaidFromTabbyPayment(
     where: { id: bookingId },
     select: {
       paymentStatus: true,
+      paidAt: true,
       paidAmountSar: true,
       balanceDueAtBranchSar: true,
       paymentSessionRef: true,
@@ -125,10 +132,18 @@ export async function markBookingBalancePaidFromTabbyPayment(
   const balance = row.balanceDueAtBranchSar ?? 0;
   if (balance <= 0) return { updated: false };
 
+  // إنشاء جلسة الفرق يكتب معرّفها في `paymentGatewayRef` قبل الدفع، فمطابقته هنا لا
+  // تعني أن الدفعة سُجِّلت. جلسة بدأت بعد سداد الحجز لا يمكن أن تكون دفعته الأولى،
+  // فيُكتفى لها بدفتر الأستاذ؛ وما قبله يبقى محمياً بالعمود (حجوزات بلا سطر دفتر).
+  const sessionStartedAt = sessionStartedAtFromTabbyReference(payment.orderReferenceId);
+  const isBalanceSession =
+    row.paidAt != null && sessionStartedAt != null && sessionStartedAt > row.paidAt.getTime();
+  const legacyGatewayRef = isBalanceSession ? null : row.paymentGatewayRef;
+
   const newBalance = Math.max(0, Math.round((balance - payment.amount) * 100) / 100);
   const applied = await prisma.$transaction(async (tx) => {
     // دفعة تابي واحدة = دفعة واحدة فقط — لا تُسجَّل الدفعة الأولى مرة ثانية كسداد فرق.
-    if (await isGatewayPaymentAlreadyRecorded(bookingId, payment.id, row.paymentGatewayRef, tx)) {
+    if (await isGatewayPaymentAlreadyRecorded(bookingId, payment.id, legacyGatewayRef, tx)) {
       console.warn(
         `[tabby-${source}] booking ${bookingId}: payment ${payment.id} already recorded — skipped duplicate balance payment`,
       );
@@ -231,7 +246,9 @@ export async function applyAuthorizedTabbyPaymentToBooking(
 }
 
 /**
- * مصالحة عند عودة العميل من صفحة تابي.
+ * مصالحة عند عودة العميل من صفحة تابي — تغطي تأخّر الـ webhook أو تعطّله.
+ * يُستعلم بـ `paymentGatewayRef` (معرّف الدفعة لدى تابي) لا بـ `paymentSessionRef`:
+ * الأخير مرجعنا نحن، وتابي لا تجلب الدفعة به.
  */
 export async function reconcilePendingTabbyPaymentById(
   bookingRequestId: number,
@@ -242,17 +259,27 @@ export async function reconcilePendingTabbyPaymentById(
 
     const booking = await prisma.bookingRequest.findUnique({
       where: { id: bookingRequestId },
-      select: { paymentStatus: true, paymentSessionRef: true, balanceDueAtBranchSar: true },
+      select: {
+        paymentStatus: true,
+        paymentMethod: true,
+        paymentGatewayRef: true,
+        balanceDueAtBranchSar: true,
+      },
     });
-    if (!booking || !booking.paymentSessionRef) return false;
+    if (!booking?.paymentGatewayRef) return false;
+    // `paymentGatewayRef` عمود مشترك بين البوابات — لا تُسأل تابي عن معرّف بوابة أخرى.
+    if ((booking.paymentMethod ?? "").trim().toUpperCase() !== "TABBY") return false;
 
     const ps = booking.paymentStatus.trim().toUpperCase();
     const awaitingFirstPayment = ps === "PENDING";
     const awaitingBalancePayment = ps === "PAID" && (booking.balanceDueAtBranchSar ?? 0) > 0;
     if (!awaitingFirstPayment && !awaitingBalancePayment) return false;
 
-    const payment = await fetchTabbyPayment(booking.paymentSessionRef);
-    if (!payment || !isTabbyPaymentAuthorized(payment)) return false;
+    const payment = await fetchTabbyPayment(booking.paymentGatewayRef);
+    if (!isTabbyPaymentAuthorized(payment)) return false;
+    // نفس حارسَي الـ webhook: الدفعة تخص هذا الحجز، ولم يُسترد منها شيء.
+    if (bookingIdFromTabbyReference(payment.orderReferenceId) !== bookingRequestId) return false;
+    if (payment.refundedAmount > 0) return false;
     const res = await applyAuthorizedTabbyPaymentToBooking(bookingRequestId, payment, "reconcile");
     return res.updated;
   } catch (e) {
