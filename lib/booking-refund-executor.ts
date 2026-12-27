@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { bookingPaymentMethodLabelAr } from "@/lib/booking-payment-method-label";
 import { isGeideaConfigured, refundGeideaPayment } from "@/lib/geidea/client";
-import { isTabbyConfigured, refundTabbyPayment } from "@/lib/tabby/client";
+import { isTabbyConfigured } from "@/lib/tabby/client";
+import { refundTabbyBooking } from "@/lib/tabby/refund";
 import { isAmkanConfigured, submitAmkanRefund } from "@/lib/amkan/client";
 
 export type CancellationRefundExecutionResult =
@@ -14,7 +15,7 @@ const GEIDEA_METHODS = new Set(["CARD", "MADA", "APPLE_PAY"]);
 /**
  * يُنفَّذ الاسترداد حسب وسيلة الدفع:
  * - CARD/MADA/APPLE_PAY → Geidea Refund API على مرجع العملية الأصلية (paymentGatewayRef).
- * - TABBY → Tabby Refund API على مرجع العملية الأصلية (paymentGatewayRef).
+ * - TABBY → Tabby Refund API موزَّعاً على دفعات الحجز المسجّلة في دفتر الأستاذ.
  * - CASH → لا استرداد إلكتروني؛ يُسلَّم نقداً في الفرع ويُسجَّل بمرجع يدوي.
  * - TAMARA/POINTS → لم تُربط بعد؛ تُرفض صراحةً بدل استرداد وهمي.
  * - بدون مفاتيح البوابة (بيئة تطوير) → محاكاة كما قبل الربط.
@@ -42,37 +43,7 @@ export async function executeCancellationRefundByPaymentMethod(args: {
         externalRef: `MOCK-TABBY-${args.bookingRequestId}-${Date.now()}`,
       };
     }
-    const booking = await prisma.bookingRequest.findUnique({
-      where: { id: args.bookingRequestId },
-      select: { paymentGatewayRef: true },
-    });
-    if (!booking?.paymentGatewayRef) {
-      return {
-        ok: false,
-        error: "لا يوجد مرجع دفع من بوابة تابي لهذا الحجز.",
-      };
-    }
-    try {
-      // بلا reference_id ثابت لكل حجز عمداً: النظام يسمح باسترداد جزئي متكرر
-      // (`PARTIAL_REFUND` يتراكم)، وتابي «تُعيد الاسترداد الأصلي» عند تكرار نفس
-      // المرجع — فكان الاسترداد الثاني يُسجَّل عندنا دون أن يصل العميل. يُترك
-      // المرجع فريداً لكل نداء (كما في مسار جيديا)، والحماية من التكرار المتزامن
-      // قائمة أصلاً بقفل compare-and-swap في مُستدعي هذه الدالة.
-      const res = await refundTabbyPayment({
-        paymentId: booking.paymentGatewayRef,
-        amountSar: amount,
-      });
-      return { ok: true, externalRef: res.refundId };
-    } catch (e) {
-      console.error(
-        `[booking-refund] Tabby refund failed booking=${args.bookingRequestId}:`,
-        e,
-      );
-      return {
-        ok: false,
-        error: "فشل تنفيذ الاسترداد عبر بوابة تابي. حاول لاحقاً أو تواصل مع الدعم.",
-      };
-    }
+    return refundTabbyBooking(args.bookingRequestId, amount);
   }
 
   // إمكان (BNPL): تقديم طلب استرداد غير متزامن — إمكان تؤكّد الاستلام فقط هنا،
