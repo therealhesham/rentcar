@@ -53,14 +53,15 @@ function hmacBase64(data: string, key: string): string {
   return crypto.createHmac("sha256", key).update(data).digest("base64");
 }
 
-async function geideaFetch<T>(
+/** `quiet` يمنع تدوين جسم الطلب والرد في السجل — لنداءات تحمل بيانات عملاء (روابط الدفع). */
+export async function geideaFetch<T>(
   cfg: GeideaConfig,
   path: string,
-  init: { method: "GET" | "POST"; body?: unknown },
+  init: { method: "GET" | "POST" | "DELETE"; body?: unknown; quiet?: boolean },
 ): Promise<T> {
   const url = `${cfg.apiBase}${path}`;
   console.log(`[Geidea Client] 🚀 Request ${init.method} -> ${url}`);
-  if (init.body) {
+  if (init.body && !init.quiet) {
     console.log(`[Geidea Client] 📤 Payload:`, JSON.stringify(init.body, null, 2));
   }
 
@@ -82,7 +83,7 @@ async function geideaFetch<T>(
 
   const text = await res.text();
   console.log(`[Geidea Client] 📥 Response HTTP ${res.status} for ${path}`);
-  console.log(`[Geidea Client] 📄 Raw Response Body:`, text);
+  if (!init.quiet) console.log(`[Geidea Client] 📄 Raw Response Body:`, text);
 
   if (!res.ok) {
     console.error(`[Geidea Client] ❌ HTTP ${res.status} Error:`, text);

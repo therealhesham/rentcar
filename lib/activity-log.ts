@@ -23,6 +23,9 @@ export type ActivityKind =
   | "CHECKOUT_ABANDON"
   | "BOOKING_PAYMENT"
   | "BOOKING_REFUND"
+  // روابط دفع جيديا — من الخادم فقط (إنشاء/حذف بواسطة مدير النظام).
+  | "PAYMENT_LINK_CREATED"
+  | "PAYMENT_LINK_DELETED"
   // قائمة سوداء — من الخادم فقط: محاولة حجز مرفوضة لعميل محظور، وحظر/إلغاء حظر من الإدارة.
   | "BOOKING_BLOCKED"
   | "CUSTOMER_BLACKLISTED"

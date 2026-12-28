@@ -40,6 +40,8 @@ const KIND_LABELS: Record<string, string> = {
   BOOKING_BLOCKED: "حجز مرفوض (قائمة سوداء)",
   CUSTOMER_BLACKLISTED: "حظر عميل",
   CUSTOMER_UNBLACKLISTED: "إلغاء حظر عميل",
+  PAYMENT_LINK_CREATED: "إنشاء رابط دفع",
+  PAYMENT_LINK_DELETED: "حذف رابط دفع",
 };
 
 const KIND_BADGE_CLASSES: Record<string, string> = {
@@ -58,6 +60,8 @@ const KIND_BADGE_CLASSES: Record<string, string> = {
   BOOKING_BLOCKED: "bg-zinc-900 text-white border-zinc-900",
   CUSTOMER_BLACKLISTED: "bg-zinc-900 text-white border-zinc-900",
   CUSTOMER_UNBLACKLISTED: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  PAYMENT_LINK_CREATED: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  PAYMENT_LINK_DELETED: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
 /**
